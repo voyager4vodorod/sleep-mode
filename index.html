@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Часы">
+<meta name="theme-color" content="#000000">
+<style>html,body{margin:0;background:#000}[hidden]{display:none!important}</style>
+<title>Ночные часы</title>
+<style>
+/* Один экран, Dynamic Island слева; всегда тёмный */
+:root{color-scheme:dark;--bg:#000;--fg:#f4f4f6;--dim:#85858f;--accent:#ff9f2e;--chip:#17171b}
+:root.night{--fg:#e3231b;--dim:#8c1710;--accent:#e3231b;--chip:#170302}
+html,body{height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--fg);font-family:-apple-system,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;top:50%;left:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vmin;transform:translate(-50%,-50%)}
+#time{font-size:calc(var(--w) * .27);font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em;white-space:nowrap}
+#colon{color:var(--accent);animation:blink 2s steps(1) infinite}
+@keyframes blink{50%{opacity:.35}}
+#date{font-size:calc(var(--w) * .042);color:var(--dim)}
+#bar{display:flex;gap:10px;margin-top:3vmin;transition:opacity .6s}
+#bar.off{opacity:0;pointer-events:none}
+button{font:inherit;font-size:14px;color:var(--fg);background:var(--chip);border:0;border-radius:99px;padding:10px 16px}
+button:focus-visible{outline:2px solid var(--accent)}
+@media (prefers-reduced-motion:reduce){#colon{animation:none}}
+#stage{overflow:hidden;background:var(--scene,#000)}
+#bg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#time,#date,#bar{position:relative;z-index:1}
+#time{color:var(--digits,var(--fg));font-weight:var(--weight,700)}
+#colon{color:var(--digits,var(--accent))}
+#time,#date{text-shadow:0 0 .12em var(--scene,#000),0 0 .3em var(--scene,#000)}
+#sec{font-size:.35em;margin-left:.2em;color:var(--dim)}
+.noblink #colon{animation:none}
+.a-fade .in{animation:fade var(--dur) ease}
+.a-slide .in{animation:slide var(--dur) ease}
+.in{display:inline-block}
+#h,#m{display:inline-block}
+@keyframes fade{from{opacity:0}}
+@keyframes slide{from{opacity:0;transform:translateY(.3em)}}
+.a-breathe #time{animation:breathe calc(var(--dur) * 8) ease-in-out infinite}
+@keyframes breathe{50%{opacity:.55}}
+#shade{position:absolute;inset:0;z-index:3;background:#f00;mix-blend-mode:multiply;pointer-events:none;display:none}
+.night #shade{display:block}
+#panel{position:absolute;z-index:2;top:0;bottom:0;right:0;width:min(320px,85%);overflow:auto;overscroll-behavior:contain;background:#101014f2;color:#f4f4f6;padding:16px;display:flex;flex-direction:column;gap:12px;font-size:14px;box-sizing:border-box}
+#panel>*{flex:none}
+#themes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#panel button{color:#f4f4f6;background:#24242b}
+#panel button[aria-pressed=true]{background:#f4f4f6;color:#000}
+.opts{display:flex;flex-direction:column;gap:12px}
+label{display:flex;justify-content:space-between;align-items:center;gap:8px}
+select,input{font:inherit;accent-color:#ff9f2e;max-width:60%}
+@media (prefers-reduced-motion:reduce){#time,.in{animation:none!important}}
+[hidden]{display:none!important}
+body{touch-action:manipulation;-webkit-touch-callout:none}
+#date{opacity:.65}
+.clean #bar,.clean #panel{display:none}
+#tag{position:absolute;right:5%;bottom:5%;z-index:1;font-size:11px;letter-spacing:.55em;color:#f6d5de;opacity:.3;pointer-events:none}
+.low #time,.low #date,.low #bar{top:6%}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="bg" aria-hidden="true"></canvas>
+  <div id="time"><span id="h">00</span><span id="colon">:</span><span id="m">00</span><span id="sec" hidden></span></div>
+  <div id="date"></div>
+  <div id="tag" hidden>hanami sleep mode</div>
+  <div id="bar">
+    <button id="menu">Темы</button>
+    <button id="night">Красный режим</button>
+    <button id="turn">Повернуть</button>
+    <button id="full">Во весь экран</button>
+  </div>
+  <aside id="panel" hidden>
+    <button id="close">Закрыть</button>
+    <div id="themes"></div>
+    <div class="opts">
+      <label id="bgrow">Фон <input type="color" id="bgc" value="#000000"></label>
+      <label>Цвет часов <input type="color" id="fgc" value="#f4f4f6"></label>
+      <label>Толщина <select id="weight"><option value="200">Тонкий</option><option value="400">Нормальный</option><option value="600">Жирный</option><option value="800">Очень жирный</option><option value="900">Ультражирный</option></select></label>
+      <label>Анимация <select id="anim"><option value="none">Нет</option><option value="fade">Проявление</option><option value="slide">Выезд снизу</option><option value="breathe">Дыхание</option></select></label>
+      <label>Длительность <input type="range" id="dur" min="0.2" max="2" step="0.1" value="0.6"></label>
+      <label>Мигающее двоеточие <input type="checkbox" id="blinkon" checked></label>
+      <label>Секунды <input type="checkbox" id="secon"></label>
+      <label>Дата <input type="checkbox" id="dateon" checked></label>
+    </div>
+    <div class="opts" id="o-xmclassic">
+      <label>Полоса 1 <input type="color" id="c1" value="#ff3b30"></label>
+      <label>Полоса 2 <input type="color" id="c2" value="#ff9500"></label>
+      <label>Полоса 3 <input type="color" id="c3" value="#ffd60a"></label>
+      <label>Полоса 4 <input type="color" id="c4" value="#30d158"></label>
+      <label>Полоса 5 <input type="color" id="c5" value="#0a84ff"></label>
+    </div>
+  </aside>
+  <div id="shade"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const stage=$('stage'),bar=$('bar');
+let rotated=true,timer,lock;
+function layout(){
+  queueMicrotask(resizeScene);
+  const W=innerWidth,H=innerHeight,w=rotated?H:W,h=rotated?W:H;
+  stage.style.width=w+'px';stage.style.height=h+'px';
+  stage.style.setProperty('--w',Math.min(w,h*2)+'px');
+  stage.style.transform='translate(-50%,-50%) rotate('+(rotated?90:0)+'deg)';
+}
+function tick(){
+  const d=new Date(),p=n=>String(n).padStart(2,'0');
+  digit('h',p(d.getHours()));digit('m',p(d.getMinutes()));
+  $('sec').textContent=p(d.getSeconds());
+  $('date').textContent=d.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+}
+async function awake(){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}
+addEventListener('click',awake);
+let last={t:0,x:0,y:0},down={x:0,y:0};
+const toggleUI=()=>{stage.classList.toggle('clean');$('panel').hidden=true};
+addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}});
+addEventListener('pointerup',e=>{
+  if(!e.isPrimary||e.target.closest('button,#panel')||Math.hypot(e.clientX-down.x,e.clientY-down.y)>12){last.t=0;return}
+  if(e.timeStamp-last.t<400&&Math.hypot(e.clientX-last.x,e.clientY-last.y)<40){toggleUI();last.t=0}
+  else last={t:e.timeStamp,x:e.clientX,y:e.clientY};
+});
+addEventListener('keydown',e=>{if(e.key==='Escape')toggleUI()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();awake()}});
+$('night').onclick=()=>document.documentElement.classList.toggle('night');
+$('turn').onclick=()=>{rotated=!rotated;layout()};
+$('full').onclick=()=>{try{document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
+addEventListener('resize',layout);
+function digit(id,v){
+  const el=$(id);if(el.dataset.v===v)return;el.dataset.v=v;
+  const n=document.createElement('span');n.className='in';n.textContent=v;el.replaceChildren(n);
+}
+const cv=$('bg'),cx=cv.getContext('2d'),still=matchMedia('(prefers-reduced-motion: reduce)');
+let theme='minimalizm',W=0,H=0,stars=[],petals=[],dots=[],comets=[],wait=12,t0=0;
+const R=(a,b)=>a+Math.random()*(b-a);
+function resizeScene(){
+  W=stage.clientWidth;H=stage.clientHeight;const k=Math.min(devicePixelRatio||1,2);
+  cv.width=W*k;cv.height=H*k;cx.setTransform(k,0,0,k,0,0);
+  stars=Array.from({length:220},()=>({x:R(0,W),y:R(0,H),r:R(.3,1.5),p:R(0,6),v:R(1,7)}));
+  petals=Array.from({length:36},()=>newPetal(true));
+  dots=Array.from({length:40},()=>({x:R(0,W),y:R(0,H),r:R(.6,2),o:R(.2,.55),v:R(5,14),p:R(0,6)}));
+  comets=[];
+  draw(0,0);
+}
+/* ветка по референсу; координаты из картинки, прижаты к правому верхнему углу */
+const limbs=[ /* x0,y0, cx,cy, x1,y1, толщина */
+  [440,165,640,300,880,332,17],[870,330,990,354,1118,356,11],
+  [585,235,660,310,780,365,8],[780,365,850,400,932,424,4],
+  [650,258,760,250,880,257,7],[880,257,940,262,1004,272,5],
+  [800,257,920,230,1040,243,3],[760,306,920,305,1068,322,4]];
+const buds=[[1043,242],[1071,322],[1128,356],[937,425]];
+const flowers=[[528,207,26,.2],[579,237,31,.6],[662,257,27,1.1],[630,286,26,.4],[690,326,28,.9],[766,251,30,.1],[812,245,24,.7],[751,296,32,1],[780,367,30,.3],[829,311,27,.8],[857,394,25,.5],[904,259,29,1.2],[979,270,25,.2],[921,332,31,.9],[1006,346,26,0]];
+function petal(x,y,s,a){
+  cx.save();cx.translate(x,y);cx.rotate(a);cx.beginPath();
+  cx.moveTo(0,0);cx.bezierCurveTo(-s*.35,-s*.15,-s*.75,-s*.75,-s*.28,-s);
+  cx.lineTo(0,-s*.8);cx.lineTo(s*.28,-s);
+  cx.bezierCurveTo(s*.75,-s*.75,s*.35,-s*.15,0,0);cx.fill();cx.restore();
+}
+function flower(x,y,s,a){
+  const g=cx.createRadialGradient(x,y,0,x,y,s);
+  g.addColorStop(0,'#ee8fae');g.addColorStop(.45,'#fbcbd9');g.addColorStop(1,'#fff3f6');
+  cx.fillStyle=g;for(let i=0;i<5;i++){cx.save();cx.translate(x,y);cx.rotate(a+i*Math.PI*.4);cx.scale(.82,1);petal(0,0,s*1.08,0);cx.restore()}
+  cx.fillStyle='#d4527a';
+  for(let i=0;i<6;i++){const q=a+i*Math.PI/3;cx.beginPath();cx.arc(x+Math.cos(q)*s*.19,y+Math.sin(q)*s*.19,s*.055,0,7);cx.fill()}
+  cx.beginPath();cx.arc(x,y,s*.1,0,7);cx.fill();
+}
+function newPetal(any){return{x:R(0,W*1.15),y:any?R(0,H):-15,s:R(6,13),a:R(0,6),va:R(-1,1),vy:R(14,32),vx:R(-14,2),p:R(0,6),o:R(.4,.95)}}
+function hanami(t,dt){
+  const gl=cx.createRadialGradient(W/2,H*.3,0,W/2,H*.3,W*.65);
+  gl.addColorStop(0,'#17090e');gl.addColorStop(1,'#040203');cx.fillStyle=gl;cx.fillRect(0,0,W,H);
+  cx.fillStyle='#e9c3cd';
+  dots.forEach(d=>{d.y+=d.v*dt;d.x+=Math.sin(t*.6+d.p)*5*dt;if(d.y>H+3){d.y=-3;d.x=R(0,W)}
+    cx.globalAlpha=d.o;cx.beginPath();cx.arc(d.x,d.y,d.r,0,7);cx.fill()});
+  cx.fillStyle='#f2b3c4';
+  petals.forEach((q,i)=>{
+    q.y+=q.vy*dt;q.x+=(q.vx+Math.sin(t+q.p)*14)*dt;q.a+=q.va*dt;
+    if(q.y>H+15||q.x<-15)petals[i]=newPetal(false);
+    cx.globalAlpha=q.o;petal(q.x,q.y,q.s,q.a);
+  });
+  cx.globalAlpha=1;
+  const k=W*.4/700;
+  cx.save();cx.translate(W-1140*k,-170*k);cx.scale(k,k);
+  cx.lineCap='round';cx.strokeStyle='#2c181e';
+  for(const [a,b,c,d,e,f,w] of limbs){cx.lineWidth=w;cx.beginPath();cx.moveTo(a,b);cx.quadraticCurveTo(c,d,e,f);cx.stroke()}
+  cx.fillStyle='#ef8fac';for(const [x,y] of buds){cx.beginPath();cx.ellipse(x,y,10,5,.15,0,7);cx.fill()}
+  for(const f of flowers)flower(...f);
+  cx.restore();
+}
+function spawnComets(){
+  comets=Array.from({length:3},(_,i)=>({x:R(W*.35,W*1.1),y:-20-i*R(40,90),vx:-R(210,300),vy:R(150,220),len:R(60,130)}));
+}
+function voyager(t,dt){
+  for(const s of stars){
+    s.x-=s.v*dt;if(s.x<0)s.x+=W;
+    cx.globalAlpha=.45+.45*Math.sin(t*1.3+s.p);cx.fillStyle='#fff';
+    cx.beginPath();cx.arc(s.x,s.y,s.r,0,7);cx.fill();
+  }
+  cx.globalAlpha=1;
+  wait+=dt;if(wait>=15){wait=0;spawnComets()}
+  comets=comets.filter(c=>c.y<H+c.len&&c.x>-c.len);
+  for(const c of comets){
+    c.x+=c.vx*dt;c.y+=c.vy*dt;
+    const n=Math.hypot(c.vx,c.vy),tx=c.x-c.vx/n*c.len,ty=c.y-c.vy/n*c.len,g=cx.createLinearGradient(c.x,c.y,tx,ty);
+    g.addColorStop(0,'#fff');g.addColorStop(1,'#8ab4ff00');
+    cx.strokeStyle=g;cx.lineWidth=2.2;cx.lineCap='round';cx.beginPath();cx.moveTo(c.x,c.y);cx.lineTo(tx,ty);cx.stroke();
+    cx.fillStyle='#fff';cx.beginPath();cx.arc(c.x,c.y,2,0,7);cx.fill();
+  }
+}
+function xmclassic(){
+  cx.save();cx.translate(W*.86,H*.7);cx.rotate(-35*Math.PI/180);
+  const band=H*.075,L=Math.hypot(W,H)*2;
+  for(let i=0;i<5;i++){cx.fillStyle=$('c'+(i+1)).value;cx.fillRect(-L/2,(i-2.5)*band,L,band+.5)}
+  cx.restore();
+}
+function draw(t,dt){
+  cx.clearRect(0,0,W,H);
+  if(theme==='hanami')hanami(t,dt);
+  else if(theme==='voyager')voyager(t,dt);
+  else if(theme==='xmclassic')xmclassic();
+}
+function loop(ms){
+  const dt=Math.min((ms-t0)/1000,.05);t0=ms;
+  if(!still.matches&&(theme==='hanami'||theme==='voyager'))draw(ms/1000,dt);
+  requestAnimationFrame(loop);
+}
+const THEMES=['minimalizm','hanami','voyager','xmclassic'];
+const IDS=['fgc','weight','anim','dur','blinkon','secon','dateon'];
+const GLOBAL=['bgc','c1','c2','c3','c4','c5'];
+const base={weight:'400',anim:'fade',dur:'0.6',blinkon:true,secon:false,dateon:true};
+const prefs={minimalizm:{...base,fgc:'#f4f4f6',weight:'600'},hanami:{...base,fgc:'#fbeef1',weight:'200'},voyager:{...base,fgc:'#e8eeff',weight:'200'},xmclassic:{...base,fgc:'#ffffff',weight:'800'}};
+const SCENE={hanami:'#080405',voyager:'#02030a',xmclassic:'#000000'};
+const read=i=>$(i).type==='checkbox'?$(i).checked:$(i).value;
+const write=(i,v)=>{if($(i).type==='checkbox')$(i).checked=v;else $(i).value=v};
+function load(){for(const i of IDS)write(i,prefs[theme][i])}
+function apply(){
+  for(const i of IDS)prefs[theme][i]=read(i);
+  const mine=theme==='minimalizm',dg=$('fgc').value,anim=$('anim').value;
+  stage.style.setProperty('--scene',mine?$('bgc').value:SCENE[theme]);
+  stage.style.setProperty('--digits',dg);stage.style.setProperty('--weight',$('weight').value);
+  stage.style.setProperty('--dur',$('dur').value+'s');
+  stage.classList.remove('a-none','a-fade','a-slide','a-breathe');stage.classList.add('a-'+anim);
+  stage.classList.toggle('noblink',!$('blinkon').checked);
+  stage.classList.toggle('low',theme==='hanami');
+  const sec=$('secon').checked;
+  $('sec').hidden=!sec;$('time').style.fontSize=sec?'calc(var(--w) * .21)':'';
+  $('date').hidden=!$('dateon').checked;$('date').style.color=dg;$('sec').style.color=dg;
+  $('bgrow').hidden=!mine;$('o-xmclassic').hidden=theme!=='xmclassic';$('tag').hidden=theme!=='hanami';
+  for(const b of $('themes').children)b.setAttribute('aria-pressed',b.textContent===theme);
+  draw(performance.now()/1000,0);
+  try{const o={theme,prefs};for(const i of GLOBAL)o[i]=read(i);localStorage.setItem('clock3',JSON.stringify(o))}catch(e){}
+}
+try{
+  const o=JSON.parse(localStorage.getItem('clock3'));
+  if(o){if(THEMES.includes(o.theme))theme=o.theme;for(const n of THEMES)Object.assign(prefs[n],o.prefs[n]);for(const i of GLOBAL)if(i in o)write(i,o[i])}
+  else{const old=JSON.parse(localStorage.getItem('clock'));
+    if(old){if(THEMES.includes(old.theme))theme=old.theme;for(const i of GLOBAL)if(i in old)write(i,old[i]);for(const i of IDS)if(i in old)prefs.minimalizm[i]=old[i]}}
+}catch(e){}
+load();
+for(const n of THEMES){const b=document.createElement('button');b.textContent=n;b.onclick=()=>{theme=n;wait=12;comets=[];load();apply()};$('themes').append(b)}
+$('panel').addEventListener('input',apply);
+$('menu').onclick=()=>{$('panel').hidden=false};
+$('close').onclick=()=>{$('panel').hidden=true};
+layout();tick();resizeScene();apply();setInterval(tick,1000);requestAnimationFrame(loop);awake();
+</script>
+</body>
+</html>
